@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AttireAI — Outfit Suggestion, Color Analysis & Segmentation Web App
 
 A complete machine learning & computer vision mini-project combining **Image Segmentation**, **Random Forest Classification**, **Linear Regression**, a **FastAPI** web application (with **Image Upload** & **Live Webcam** capture), and an interactive **Jupyter Notebook**.
@@ -72,3 +73,6 @@ outfit-suggestion-app/
    uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
 6. Open your browser at **http://127.0.0.1:8000**.
+=======
+# AttireAi
+>>>>>>> 0ea3c2ba4beaf6e881c69926d8057dfef9937a5e
