@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AttireAI — Outfit Segmentation &amp; Style Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">A</div>
+      <div>
+        <h1>AttireAI <span class="tag">Outfit Studio</span></h1>
+        <p class="subtitle">Segmentation &middot; Color Harmony &middot; Random Forest + Linear Regression</p>
+      </div>
+    </div>
+    <div class="model-pills">
+      <span class="pill">RF Accuracy: <strong>{{ rf_accuracy }}%</strong></span>
+      <span class="pill">LR Rating R&sup2;: <strong>{{ lr_r2 }}</strong></span>
+    </div>
+  </header>
+
+  <main class="studio-grid">
+    <!-- LEFT COLUMN: Input & Occasion Selection -->
+    <section class="panel input-panel">
+      <div class="panel-header">
+        <h2>1. Choose Event &amp; Capture Outfit</h2>
+        <span class="hint">Official or Unofficial</span>
+      </div>
+
+      <!-- Occasion Selector -->
+      <div class="field-group">
+        <label class="field-label">Where are you going?</label>
+        <div class="occasion-grid" id="occasionGrid">
+          {% for occ in occasions %}
+          <button
+            type="button"
+            class="occasion-btn {% if loop.first %}active{% endif %}"
+            data-occasion="{{ occ }}"
+          >
+            {{ occ }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Mode Switch: Upload vs Webcam -->
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabUpload">Upload Photo</button>
+        <button type="button" class="mode-tab" id="tabWebcam">Live Webcam</button>
+      </div>
+
+      <!-- Upload Container -->
+      <div id="uploadView" class="capture-box">
+        <label for="fileInput" class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <div class="drop-icon">&#128247;</div>
+          <p class="drop-title">Drop your full-body outfit photo here</p>
+          <p class="drop-sub">or click to browse (PNG, JPG, WEBP)</p>
+        </label>
+
+        <div class="sample-bar">
+          <span>Quick Test Outfits:</span>
+          <button type="button" class="sample-btn" data-preset="formal">Formal Classic</button>
+          <button type="button" class="sample-btn" data-preset="clash">Neon Clash</button>
+          <button type="button" class="sample-btn" data-preset="party">Party Look</button>
+        </div>
+      </div>
+
+      <!-- Webcam Container -->
+      <div id="webcamView" class="capture-box hidden">
+        <div class="video-frame">
+          <video id="webcamVideo" autoplay playsinline muted></video>
+          <canvas id="webcamCanvas" hidden></canvas>
+          <div class="guide-overlay">
+            <span>Stand back so top &amp; bottom are visible</span>
+          </div>
+        </div>
+        <div class="webcam-controls">
+          <button type="button" class="btn secondary" id="btnStartCam">Start Camera</button>
+          <button type="button" class="btn primary" id="btnCapture" disabled>Capture &amp; Analyze</button>
+          <label class="live-toggle">
+            <input type="checkbox" id="liveCheckToggle" disabled />
+            <span>Auto-check every 3.5s</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Preview & Analyze Action -->
+      <div class="preview-card hidden" id="previewCard">
+        <div class="preview-top">
+          <span class="field-label">Selected Frame</span>
+          <button type="button" class="link-btn" id="btnClear">Clear</button>
+        </div>
+        <img id="previewImg" alt="Selected outfit preview" />
+      </div>
+
+      <button type="button" class="btn analyze-btn" id="btnAnalyze" disabled>
+        Analyze Outfit &amp; Get Rating
+      </button>
+      <p class="status-msg" id="statusMsg"></p>
+    </section>
+
+    <!-- RIGHT COLUMN: AI Analysis Dashboard -->
+    <section class="panel results-panel">
+      <div id="emptyState" class="empty-state">
+        <div class="empty-badge">AI Stylist Ready</div>
+        <h3>Upload an outfit or step in front of your webcam</h3>
+        <p>
+          AttireAI segments your upper and lower garments using OpenCV GrabCut, extracts dominant colors with K-Means,
+          classifies your outfit style using a <strong>Random Forest</strong>, and predicts an
+          <strong>Outfit Rating (0&ndash;10)</strong> via <strong>Linear Regression</strong>.
+        </p>
+        <div class="feature-chips">
+          <span>Person Segmentation</span>
+          <span>Color Wheel Harmony</span>
+          <span>Event Dress-Code Check</span>
+          <span>Swap Recommendations</span>
+        </div>
+      </div>
+
+      <div id="resultsContent" class="results-content hidden">
+        <!-- Top Row: Rating Gauge & RF Style Match -->
+        <div class="metrics-row">
+          <div class="card rating-card">
+            <div class="card-label">Linear Regression Outfit Rating</div>
+            <div class="gauge-wrap">
+              <svg class="gauge" viewBox="0 0 120 120">
+                <circle class="gauge-bg" cx="60" cy="60" r="50" />
+                <circle class="gauge-fill" id="gaugeFill" cx="60" cy="60" r="50" />
+              </svg>
+              <div class="gauge-center">
+                <span class="rating-num" id="ratingValue">0.0</span>
+                <span class="rating-max">/ 10</span>
+              </div>
+            </div>
+            <div class="tier-badge" id="ratingTier">&mdash;</div>
+            <div class="drivers-list" id="driversList"></div>
+          </div>
+
+          <div class="card occasion-card">
+            <div class="card-label">Random Forest Style Detection</div>
+            <div class="rf-summary">
+              <div>
+                <span class="rf-small">Detected Style</span>
+                <strong id="detectedStyle">&mdash;</strong>
+              </div>
+              <div>
+                <span class="rf-small">Fit for <span id="targetOccLabel">Event</span></span>
+                <strong id="targetFitPct">0%</strong>
+              </div>
+            </div>
+            <div class="prob-bars" id="rfProbBars"></div>
+          </div>
+        </div>
+
+        <!-- Middle Row: Segmentation Visual + Extracted Garments -->
+        <div class="card seg-card">
+          <div class="seg-header">
+            <div>
+              <div class="card-label">Computer Vision Segmentation &amp; Color Extraction</div>
+              <p class="seg-method" id="segMethod">&mdash;</p>
+            </div>
+            <span class="coverage-pill" id="coveragePill">Coverage: 0%</span>
+          </div>
+
+          <div class="seg-body">
+            <div class="seg-image-wrap">
+              <img id="segOverlayImg" alt="Segmented Outfit Mask" />
+            </div>
+            <div class="garment-swatches">
+              <div class="swatch-box">
+                <div class="swatch-color" id="upperSwatch"></div>
+                <div>
+                  <span class="swatch-zone">UPPER GARMENT</span>
+                  <strong id="upperColorName">&mdash;</strong>
+                  <span class="swatch-meta" id="upperMeta">&mdash;</span>
+                </div>
+              </div>
+              <div class="swatch-box">
+                <div class="swatch-color" id="lowerSwatch"></div>
+                <div>
+                  <span class="swatch-zone">LOWER GARMENT</span>
+                  <strong id="lowerColorName">&mdash;</strong>
+                  <span class="swatch-meta" id="lowerMeta">&mdash;</span>
+                </div>
+              </div>
+              <div class="harmony-box">
+                <span class="swatch-zone">COLOR COMBINATION</span>
+                <strong id="colorStatus">&mdash;</strong>
+                <p id="colorMessage">&mdash;</p>
+                <p class="tip-text" id="colorTip">&mdash;</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Occasion Verdict & Replacement Advice -->
+        <div class="card advice-card">
+          <div class="advice-header">
+            <div class="card-label">Event Suitability &amp; Styling Advice</div>
+            <span class="verdict-badge" id="occasionVerdict">&mdash;</span>
+          </div>
+          <h3 class="advice-headline" id="occasionHeadline">&mdash;</h3>
+          <div class="advice-columns">
+            <div class="advice-col avoid-col">
+              <h4>What to Avoid</h4>
+              <p id="shouldAvoid">&mdash;</p>
+            </div>
+            <div class="advice-col wear-col">
+              <h4>Wear This Instead / Next Level</h4>
+              <p id="wearInstead">&mdash;</p>
+            </div>
+          </div>
+          <div class="palette-row">
+            <span>Recommended Event Palette:</span>
+            <div class="palette-chips" id="recommendedPalette"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
